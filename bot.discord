@@ -1,0 +1,102 @@
+# tsb_bot.py - Bot para Pydroid 3 → envía TSB script por DM (fallback → canal)
+
+import discord
+from discord.ext import commands
+
+intents = discord.Intents.default()
+intents.message_content = True
+intents.messages = True
+
+bot = commands.Bot(command_prefix='!', intents=intents, help_command=None)
+
+# Loadstring actual (cámbialo cuando expiren/actualicen el link)
+TSB_LOADSTRING = 'loadstring(game:HttpGet("https://r4-sec.vercel.app/files/2c9b2d8c236970eaeb32c96dcfe2759f"))()'
+
+# Palabras clave (en minúsculas)
+TRIGGERS = [
+    "script", 
+    "tsb script", 
+    "alguien tiene el script", 
+    "alguien me pasa el script", 
+    "script para tsb", 
+    "script tsb",  
+    "delta tsb",
+    "fluxus tsb",
+    "hydrogen tsb",
+]
+
+# Mensaje que se envía (por DM o canal)
+async def enviar_script(destino, es_dm=True):
+    texto = (
+        "**TSB Script** 🔥\n"
+        f"```lua\n{TSB_LOADSTRING}\n```\n"
+        
+    )
+    
+    if es_dm:
+        texto += "DM"
+    
+    await destino.send(texto)
+
+
+@bot.event
+async def on_ready():
+    print(f'Bot conectado → {bot.user} ({bot.user.id})')
+    print('Escuchando pedidos de TSB...')
+
+
+@bot.event
+async def on_message(message):
+    if message.author.bot:
+        return
+
+    content_lower = message.content.lower().strip()
+
+    # Solo canales de servidor (ignora DMs entrantes si quieres)
+    if message.guild is None:
+        await bot.process_commands(message)
+        return
+
+    if any(trigger in content_lower for trigger in TRIGGERS):
+        try:
+            # Intento 1: enviar por DM
+            await enviar_script(message.author, es_dm=True)
+            print(f"DM enviado a {message.author} ({message.author.id})")
+
+            # Confirmación discreta en canal
+            await message.channel.send(
+                f"{message.author.mention} → script sent for you **DM** ",
+                delete_after=12
+            )
+
+        except discord.Forbidden:
+            # DMs cerrados → fallback al canal
+            print(f"DM bloqueado para {message.author} → enviando en canal")
+            await enviar_script(message.channel, es_dm=False)
+
+            await message.channel.send(
+                f"{message.author.mention} → dm blockeds"
+                f"Aca esta",
+                delete_after=20
+            )
+
+        except Exception as e:
+            print(f"Error inesperado con {message.author}: {e}")
+            await message.channel.send("try again")
+
+    await bot.process_commands(message)
+
+
+@bot.command()
+async def tsb(ctx):
+    
+        await enviar_script(ctx.author, es_dm=True)
+        await ctx.send(f"{ctx.author.mention} → It was sent to your DM", delete_after=10)
+    except discord.Forbidden:
+        await enviar_script(ctx.channel, es_dm=False)
+        await ctx.send(f"{ctx.author.mention} → DM blocked", delete_after=15)
+
+
+
+# El que 
+bot.run("MTQ2NTAzODI1NjMxNDc4MTk0Nw.Giq14D.c9Gq9WSRGYyi9lUNYJ6Br01IlHcDegG4SDgMb8")
